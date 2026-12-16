@@ -131,3 +131,88 @@ def test_order_for_missing_product_should_be_rejected(monkeypatch):
     )
 
     assert response.status_code == 404
+def test_order_with_invalid_quantity_should_be_rejected(monkeypatch):
+    module = load_app("order-service")
+
+    async def fake_get(self, url, **kwargs):
+        request = httpx.Request("GET", url)
+
+        if "/whoami" in url:
+            return httpx.Response(
+                200,
+                request=request,
+                json={"email": "alice@example.com"},
+            )
+
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "product_id": 100,
+                "name": "Keyboard",
+                "price": 59.99,
+                "inStock": 5,
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+
+    client = TestClient(module.app)
+    response = client.post(
+        "/orders",
+        headers={"Authorization": "Bearer fake-token"},
+        json={"productId": 100, "qty": -1},
+    )
+
+    assert response.status_code == 400
+def test_order_quantity_exceeding_stock_should_be_rejected(monkeypatch):
+    module = load_app("order-service")
+
+    async def fake_get(self, url, **kwargs):
+        request = httpx.Request("GET", url)
+
+        if "/whoami" in url:
+            return httpx.Response(
+                200,
+                request=request,
+                json={"email": "alice@example.com"},
+            )
+
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "product_id": 100,
+                "name": "Keyboard",
+                "price": 59.99,
+                "inStock": 5,
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+
+    client = TestClient(module.app)
+    response = client.post(
+        "/orders",
+        headers={"Authorization": "Bearer fake-token"},
+        json={"productId": 100, "qty": 6},
+    )
+
+    assert response.status_code == 400
+def test_order_when_auth_service_unavailable_should_return_503(monkeypatch):
+    module = load_app("order-service")
+
+    async def fake_get(self, url, **kwargs):
+        raise httpx.ConnectError("Auth service unavailable")
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+
+    client = TestClient(module.app)
+    response = client.post(
+        "/orders",
+        headers={"Authorization": "Bearer fake-token"},
+        json={"productId": 100, "qty": 1},
+    )
+
+    assert response.status_code == 503
+    
