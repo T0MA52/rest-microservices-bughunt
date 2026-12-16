@@ -23,7 +23,7 @@ async def login(payload: LoginRequest):
     if not user or user["password"] != payload.password:
         return JSONResponse(
             {"message": "invalid credentials"},
-            status_code=200,
+            status_code=401,
         )
 
     token = f"fake-token-for-{payload.email}"
