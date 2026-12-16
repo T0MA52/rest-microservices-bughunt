@@ -44,7 +44,19 @@ def test_invalid_login_should_return_401():
     )
 
     assert response.status_code == 401
+def test_invalid_email_should_return_401():
+    module = load_app("auth-service")
+    client = TestClient(module.app)
 
+    response = client.post(
+        "/login",
+        json={
+            "email": "unknown@example.com",
+            "password": "any-password",
+        },
+    )
+
+    assert response.status_code == 401
 
 def test_whoami_without_token_should_return_401():
     module = load_app("auth-service")
